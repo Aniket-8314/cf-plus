@@ -90,8 +90,50 @@ function makeNode(tag) {
 const sandbox = {
   window: {},
   Node: MockNode,
+  URL,
   URLSearchParams,
-  location: { pathname: "/" },
+  DOMParser: class {
+    parseFromString(html) {
+      const hasForm = /<form[^>]*class="customtest"/i.test(html);
+      const titleMatch = /<title>([^<]*)<\/title>/i.exec(html);
+      const text = html.replace(/<[^>]+>/g, " ");
+      const hidden = [];
+      for (const m of html.matchAll(/<input[^>]*type="hidden"[^>]*>/gi)) {
+        const nameM = /name="([^"]+)"/i.exec(m[0]);
+        const valM = /value="([^"]*)"/i.exec(m[0]);
+        if (nameM) hidden.push({ name: nameM[1], value: valM ? valM[1] : "" });
+      }
+      const opts = Array.from(html.matchAll(/<option[^>]*value="([^"]+)"[^>]*>([^<]*)<\/option>/gi)).map(
+        (m) => ({ value: m[1], textContent: m[2] })
+      );
+      const csrfInput = hidden.find((h) => h.name === "csrf_token") || null;
+      const formObj = hasForm
+        ? {
+            querySelector(sel) {
+              if (sel === 'input[name="csrf_token"]') return csrfInput;
+              if (sel === 'select[name="programTypeId"]') return { options: opts };
+              if (sel.includes("cf-turnstile")) {
+                return /cf-turnstile/i.test(html) ? {} : null;
+              }
+              return null;
+            },
+            querySelectorAll(sel) {
+              return sel === 'input[type="hidden"]' ? hidden : [];
+            },
+          }
+        : null;
+      return {
+        title: titleMatch ? titleMatch[1] : "",
+        body: { textContent: text },
+        querySelector(sel) {
+          if (sel.includes("customtest")) return formObj;
+          if (sel.includes("handleOrEmail")) return /handleOrEmail/.test(html) ? {} : null;
+          return null;
+        },
+      };
+    }
+  },
+  location: { origin: "https://codeforces.com", pathname: "/" },
   localStorage: mockStorage,
   document: {
     documentElement: { dataset: {} },
@@ -295,5 +337,62 @@ assert.equal(brandEl.className, "cfp-brand");
 assert.equal(typeof CF.submit.fetchSubmitMetadata, "function");
 assert.equal(typeof CF.submit.submitSolution, "function");
 assert.equal(typeof CF.submit.pollVerdict, "function");
+assert.equal(typeof CF.submit.fetchCustomTestMetadata, "function");
+assert.equal(typeof CF.submit.runCustomTest, "function");
+
+// Test parseCustomTestFormHtml
+const sampleCustomTestHtml = `<!doctype html><html><head><title>Custom Invocation</title></head><body>
+<form action="" method="post" class="customtest">
+  <input type="hidden" name="csrf_token" value="test_csrf_123">
+  <select name="programTypeId">
+    <option value="87">Java 21 64bit</option>
+    <option value="99">Kotlin 2.2.0</option>
+    <option value="98">Rust 1.89.0 (2024)</option>
+  </select>
+  <input type="hidden" name="_tta" value="69">
+</form></body></html>`;
+const parsedCt = CF.submit.parseCustomTestFormHtml(sampleCustomTestHtml, "https://codeforces.com/problemset/customtest");
+assert.equal(parsedCt.csrfToken, "test_csrf_123");
+assert.equal(parsedCt.hiddenFields._tta, "69");
+assert.equal(parsedCt.langOptions.length, 3);
+assert.equal(parsedCt.hasTurnstile, false);
+assert.equal(parsedCt.submitUrl, "https://codeforces.com/data/customtest");
+
+assert.equal(
+  CF.submit.parseCustomTestFormHtml("<html><title>Login - Codeforces</title><body><input name=\"handleOrEmail\"></body></html>").error,
+  "login_required"
+);
+assert.equal(
+  CF.submit.parseCustomTestFormHtml("<html><title>Just a moment...</title><body>Verify you are human</body></html>").error,
+  "verification_required"
+);
+
+// Test parseCustomTestVerdict
+const ctOk = CF.submit.parseCustomTestVerdict({
+  verdict: "OK",
+  stat: "140 ms, 0 KB",
+  output: "42\r\n",
+});
+assert.equal(ctOk.compiled, true);
+assert.equal(ctOk.caseResult.status, "ok");
+assert.equal(ctOk.caseResult.stdout, "42\n");
+assert.equal(ctOk.caseResult.runMs, 140);
+
+const ctCe = CF.submit.parseCustomTestVerdict({
+  verdict: "COMPILATION_ERROR",
+  stat: "0 ms, 0 KB",
+  output: "Invocation failed [COMPILATION_ERROR]\r\nMain.java:3: error",
+});
+assert.equal(ctCe.compiled, false);
+assert.ok(ctCe.diagnostics.includes("Main.java:3: error"));
+
+const ctTle = CF.submit.parseCustomTestVerdict({
+  verdict: "TIME_LIMIT_EXCEEDED",
+  stat: "1000 ms, 0 KB",
+  output: "",
+});
+assert.equal(ctTle.compiled, true);
+assert.equal(ctTle.caseResult.status, "timeout");
+assert.equal(ctTle.caseResult.runMs, 1000);
 
 console.log("ALL CF+ TESTS PASSED");

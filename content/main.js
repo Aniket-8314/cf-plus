@@ -123,6 +123,7 @@
     let cfSubmitMeta = parsed.cfLangOptions.length
       ? { langOptions: parsed.cfLangOptions, csrfToken: parsed.csrfToken }
       : null;
+    let cfCustomTestMeta = null;
     let userSubmissions = [];
     let contestProblems = [];
     let tagsRevealed = !settings.hideTags;
@@ -1164,6 +1165,7 @@
           code: currentCode,
         });
       }
+      updateRunBtnTitle(currentLangId);
     });
 
     optionSelect.addEventListener("change", async () => {
@@ -1416,12 +1418,19 @@
     const dockBodyEl = h("div", { class: "cfp-dock-body" });
     const runStatusBadge = h("span", { class: "cfp-muted", style: { marginLeft: "6px" } });
 
+    const getRunBtnTitle = (langId) => {
+      const lang = CF.getLanguage(langId);
+      return lang.localRun === false
+        ? "Run selected case via CF Custom Test — not submitted (Ctrl+')"
+        : "Run locally via WASM (Ctrl+')";
+    };
+
     const runBtn = h(
       "button",
       {
         type: "button",
         class: "cfp-btn cfp-btn-sm cfp-btn-secondary",
-        title: "Run locally via WASM (Ctrl+')",
+        title: getRunBtnTitle(currentLangId),
         onClick: () => {
           if (activeDockTab === "custom") void handleRunCustom();
           else void handleRunExamples();
@@ -1430,6 +1439,10 @@
       icon("play", 12),
       "Run"
     );
+
+    const updateRunBtnTitle = (langId) => {
+      runBtn.title = getRunBtnTitle(langId);
+    };
 
     const submitBtn = parsed.loggedIn
       ? h(
@@ -1538,6 +1551,45 @@
       return { state: "ran", label: "Ran" };
     }
 
+    function buildCustomTestBanner(report) {
+      const actionUrl = report.actionUrl || "/problemset/customtest";
+      return h(
+        "div",
+        { class: "cfp-banner is-warn", style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" } },
+        h("span", {}, report.diagnostics || "Could not run via Codeforces Custom Test."),
+        h(
+          "div",
+          { style: { display: "flex", alignItems: "center", gap: "6px" } },
+          report.copyAndOpen &&
+            h(
+              "button",
+              {
+                type: "button",
+                class: "cfp-btn cfp-btn-sm cfp-btn-primary",
+                onClick: async () => {
+                  const c = await getEditorCode();
+                  try {
+                    await navigator.clipboard?.writeText?.(c);
+                  } catch {
+                    // ignore clipboard restrictions
+                  }
+                  window.open(actionUrl, "_blank", "noopener");
+                },
+              },
+              report.actionLabel || "Copy Code & Open CF Custom Test",
+              icon("external", 12)
+            ),
+          !report.copyAndOpen &&
+            h(
+              "a",
+              { href: actionUrl, target: actionUrl === "/enter" ? "_self" : "_blank", class: "cfp-btn cfp-btn-sm cfp-btn-secondary" },
+              report.actionLabel || "CF Custom Test",
+              icon("external", 12)
+            )
+        )
+      );
+    }
+
     function renderExamplesView() {
       const cases = allCases();
       if (selectedCaseIndex >= cases.length) selectedCaseIndex = Math.max(0, cases.length - 1);
@@ -1547,14 +1599,7 @@
         parts.push(h("div", { class: "cfp-muted", style: { marginBottom: "8px" } }, lastReport.note));
       }
       if (lastReport && lastReport.supported === false) {
-        parts.push(
-          h(
-            "div",
-            { class: "cfp-banner is-warn", style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" } },
-            h("span", {}, lastReport.diagnostics || "Local WASM execution supports C++, C, Python, JS & Ruby. Use Submit (Ctrl+Enter) or CF Custom Test for this language."),
-            h("a", { href: "/problemset/customtest", target: "_blank", class: "cfp-btn cfp-btn-sm cfp-btn-secondary" }, "CF Custom Test", icon("external", 12))
-          )
-        );
+        parts.push(buildCustomTestBanner(lastReport));
       } else if (lastReport && !lastReport.compiled) {
         parts.push(
           h(
@@ -1910,12 +1955,7 @@
       const hasExpected = customExpectedVal.trim() !== "";
       const outBox = customReport
         ? customReport.supported === false
-          ? h(
-              "div",
-              { class: "cfp-banner is-warn", style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" } },
-              h("span", {}, customReport.diagnostics || "Local WASM execution supports C++, C, Python, JS & Ruby. Use Submit (Ctrl+Enter) or CF Custom Test."),
-              h("a", { href: "/problemset/customtest", target: "_blank", class: "cfp-btn cfp-btn-sm cfp-btn-secondary" }, "CF Custom Test", icon("external", 12))
-            )
+          ? buildCustomTestBanner(customReport)
           : !customReport.compiled
             ? h(
                 "div",
@@ -2044,56 +2084,108 @@
     }
 
     // --- Execution Handlers ---
+    async function runSingleViaCustomTest(code, stdinText, onStatus) {
+      const res = await CF.submit.runCustomTest({
+        langId: currentLangId,
+        option: currentOption,
+        code,
+        input: stdinText,
+        fallbackCsrf: parsed.csrfToken,
+        cachedMeta: cfCustomTestMeta,
+        onStatus,
+      });
+
+      if (res.ok) {
+        cfCustomTestMeta = res.meta || cfCustomTestMeta;
+        return {
+          compiled: res.compiled,
+          diagnostics: res.diagnostics || "",
+          cases: res.caseResult ? [res.caseResult] : [],
+          viaCustomTest: true,
+        };
+      }
+
+      if (res.error !== "empty_code") cfCustomTestMeta = null;
+      const errMessages = {
+        empty_code: "Editor is empty. Write some code before running.",
+        login_required: "Log in to Codeforces to run this language via CF Custom Test (does not submit).",
+        verification_required:
+          "Codeforces requested human verification for Custom Test. Open CF Custom Test to verify in a tab, then click Run again.",
+        missing_csrf: "Missing Codeforces CSRF token. Refresh the page and try again.",
+        poll_timeout: "Timed out waiting for Codeforces Custom Test output.",
+      };
+      return {
+        supported: false,
+        compiled: false,
+        customTestError: res.error,
+        diagnostics: errMessages[res.error] || res.message || `CF Custom Test error (${res.error}).`,
+        copyAndOpen: res.error !== "login_required" && res.error !== "empty_code",
+        actionUrl: res.error === "login_required" ? "/enter" : "/problemset/customtest",
+        actionLabel:
+          res.error === "login_required" ? "Log in to Codeforces" : "Copy Code & Open CF Custom Test",
+        cases: [],
+      };
+    }
+
     async function handleRunSubcase(subKey, singleInput) {
       if (isRunning) return;
       isRunning = true;
       runBtn.disabled = true;
       runStatusBadge.textContent = "Running sub-case...";
 
-      const code = await getEditorCode();
-      const lang = CF.getLanguage(currentLangId);
-      const report = await runViaEditor(
-        {
-          langId: lang.runLangId,
-          option: currentOption,
-          code,
-          inputs: [singleInput],
-        },
-        (txt) => {
+      try {
+        const code = await getEditorCode();
+        const lang = CF.getLanguage(currentLangId);
+        const setStatus = (txt) => {
           runStatusBadge.textContent = txt;
-        }
-      );
+        };
+        const report =
+          lang.localRun === false
+            ? await runSingleViaCustomTest(code, singleInput, setStatus)
+            : await runViaEditor(
+                {
+                  langId: lang.runLangId,
+                  option: currentOption,
+                  code,
+                  inputs: [singleInput],
+                },
+                setStatus
+              );
 
-      isRunning = false;
-      runBtn.disabled = false;
-      if (!report.compiled) {
-        lastReport = report;
-        runStatusBadge.textContent = "Compile error";
-      } else if (report.cases?.[0]) {
-        subcaseReports.set(subKey, report.cases[0]);
-        runStatusBadge.textContent = "Sub-case done";
+        if (report.supported === false) {
+          lastReport = report;
+          runStatusBadge.textContent =
+            report.customTestError === "verification_required" ? "Verify on CF" : "Custom Test error";
+        } else if (!report.compiled) {
+          lastReport = report;
+          runStatusBadge.textContent = "Compile error";
+        } else if (report.cases?.[0]) {
+          subcaseReports.set(subKey, report.cases[0]);
+          runStatusBadge.textContent = report.viaCustomTest ? "Sub-case done (CF)" : "Sub-case done";
+        }
+      } finally {
+        isRunning = false;
+        runBtn.disabled = false;
+        renderDockBody();
       }
-      renderDockBody();
     }
 
     async function handleRunExamples() {
       if (isRunning) return;
       const lang = CF.getLanguage(currentLangId);
-      if (lang.localRun === false) {
-        switchDockTab("examples");
-        lastReport = {
-          supported: false,
-          compiled: false,
-          diagnostics: `Local browser execution is unavailable for ${lang.label}. You can edit, save (.${EXT_BY_LANG[currentLangId] || "txt"}), and Submit (${optionSelect.options[optionSelect.selectedIndex]?.textContent || lang.label}) directly to Codeforces.`,
-          cases: [],
-        };
-        runStatusBadge.textContent = "Submit only";
-        renderDockBody();
-        return;
-      }
       const cases = allCases();
       if (!cases.length) {
         switchDockTab("custom");
+        return;
+      }
+      if (lang.localRun === false) {
+        const targetIdx = Math.min(selectedCaseIndex, cases.length - 1);
+        await handleRunSingleCase(targetIdx, {
+          note:
+            cases.length > 1
+              ? `Tested ${cases[targetIdx].name} via CF Custom Test (not submitted). Select another sample tab and click Run Sample to test it.`
+              : `Tested ${cases[targetIdx].name} via CF Custom Test (not submitted).`,
+        });
         return;
       }
       isRunning = true;
@@ -2101,56 +2193,47 @@
       switchDockTab("examples");
       runStatusBadge.textContent = "Compiling...";
 
-      const code = await getEditorCode();
-      const report = await runViaEditor(
-        {
-          langId: lang.runLangId,
-          option: currentOption,
-          code,
-          inputs: cases.map((c) => c.input),
-        },
-        (txt) => {
-          runStatusBadge.textContent = txt;
-        }
-      );
-
-      isRunning = false;
-      runBtn.disabled = false;
-      lastReport = report;
-
-      if (!report.compiled) {
-        runStatusBadge.textContent = "Compile error";
-      } else {
-        let passedCount = 0;
-        let checkedCount = 0;
-        cases.forEach((c, i) => {
-          const ev = evaluateCaseStatus(c, report.cases[i]);
-          if (c.expected !== "") {
-            checkedCount++;
-            if (ev.state === "passed") passedCount++;
+      try {
+        const code = await getEditorCode();
+        const report = await runViaEditor(
+          {
+            langId: lang.runLangId,
+            option: currentOption,
+            code,
+            inputs: cases.map((c) => c.input),
+          },
+          (txt) => {
+            runStatusBadge.textContent = txt;
           }
-        });
-        runStatusBadge.textContent =
-          checkedCount > 0 ? `${passedCount}/${checkedCount} passed` : `Ran ${cases.length} cases`;
+        );
+
+        lastReport = report;
+
+        if (!report.compiled) {
+          runStatusBadge.textContent = "Compile error";
+        } else {
+          let passedCount = 0;
+          let checkedCount = 0;
+          cases.forEach((c, i) => {
+            const ev = evaluateCaseStatus(c, report.cases[i]);
+            if (c.expected !== "") {
+              checkedCount++;
+              if (ev.state === "passed") passedCount++;
+            }
+          });
+          runStatusBadge.textContent =
+            checkedCount > 0 ? `${passedCount}/${checkedCount} passed` : `Ran ${cases.length} cases`;
+        }
+      } finally {
+        isRunning = false;
+        runBtn.disabled = false;
+        renderDockBody();
       }
-      renderDockBody();
     }
 
-    async function handleRunSingleCase(caseIdx) {
+    async function handleRunSingleCase(caseIdx, opts = {}) {
       if (isRunning) return;
       const lang = CF.getLanguage(currentLangId);
-      if (lang.localRun === false) {
-        switchDockTab("examples");
-        lastReport = {
-          supported: false,
-          compiled: false,
-          diagnostics: `Local browser execution is unavailable for ${lang.label}. You can edit, save (.${EXT_BY_LANG[currentLangId] || "txt"}), and Submit directly to Codeforces.`,
-          cases: [],
-        };
-        runStatusBadge.textContent = "Submit only";
-        renderDockBody();
-        return;
-      }
       const cases = allCases();
       const target = cases[caseIdx];
       if (!target) return;
@@ -2159,80 +2242,94 @@
       switchDockTab("examples");
       runStatusBadge.textContent = `Running ${target.name}...`;
 
-      const code = await getEditorCode();
-      const report = await runViaEditor(
-        {
-          langId: lang.runLangId,
-          option: currentOption,
-          code,
-          inputs: [target.input],
-        },
-        (txt) => {
+      try {
+        const code = await getEditorCode();
+        const setStatus = (txt) => {
           runStatusBadge.textContent = txt;
+        };
+        const report =
+          lang.localRun === false
+            ? await runSingleViaCustomTest(code, target.input, setStatus)
+            : await runViaEditor(
+                {
+                  langId: lang.runLangId,
+                  option: currentOption,
+                  code,
+                  inputs: [target.input],
+                },
+                setStatus
+              );
+
+        if (report.supported === false) {
+          lastReport = report;
+          runStatusBadge.textContent =
+            report.customTestError === "verification_required" ? "Verify on CF" : "Custom Test error";
+        } else if (!report.compiled) {
+          lastReport = report;
+          runStatusBadge.textContent = "Compile error";
+        } else {
+          const mergedCases = Array.isArray(lastReport?.cases) ? [...lastReport.cases] : [];
+          mergedCases[caseIdx] = report.cases?.[0];
+          lastReport = {
+            compiled: true,
+            cases: mergedCases,
+            note:
+              opts.note ||
+              (report.viaCustomTest ? `Tested ${target.name} via CF Custom Test (not submitted).` : ""),
+          };
+          const ev = evaluateCaseStatus(target, mergedCases[caseIdx]);
+          runStatusBadge.textContent = `${target.name}: ${ev.label}`;
         }
-      );
-
-      isRunning = false;
-      runBtn.disabled = false;
-
-      if (!report.compiled) {
-        lastReport = report;
-        runStatusBadge.textContent = "Compile error";
-      } else {
-        const mergedCases = Array.isArray(lastReport?.cases) ? [...lastReport.cases] : [];
-        mergedCases[caseIdx] = report.cases?.[0];
-        lastReport = { compiled: true, cases: mergedCases };
-        const ev = evaluateCaseStatus(target, mergedCases[caseIdx]);
-        runStatusBadge.textContent = `${target.name}: ${ev.label}`;
+      } finally {
+        isRunning = false;
+        runBtn.disabled = false;
+        renderDockBody();
       }
-      renderDockBody();
     }
 
     async function handleRunCustom() {
       if (isRunning) return;
       const lang = CF.getLanguage(currentLangId);
-      if (lang.localRun === false) {
-        switchDockTab("custom");
-        customReport = {
-          supported: false,
-          compiled: false,
-          diagnostics: `Local browser execution is unavailable for ${lang.label}. Use Submit (Ctrl+Enter) or CF Custom Test.`,
-          cases: [],
-        };
-        runStatusBadge.textContent = "Submit only";
-        renderDockBody();
-        return;
-      }
       isRunning = true;
       runBtn.disabled = true;
       switchDockTab("custom");
       runStatusBadge.textContent = "Running custom...";
 
-      const code = await getEditorCode();
-      const report = await runViaEditor(
-        {
-          langId: lang.runLangId,
-          option: currentOption,
-          code,
-          inputs: [customInputVal],
-        },
-        (txt) => {
+      try {
+        const code = await getEditorCode();
+        const setStatus = (txt) => {
           runStatusBadge.textContent = txt;
-        }
-      );
+        };
+        const report =
+          lang.localRun === false
+            ? await runSingleViaCustomTest(code, customInputVal, setStatus)
+            : await runViaEditor(
+                {
+                  langId: lang.runLangId,
+                  option: currentOption,
+                  code,
+                  inputs: [customInputVal],
+                },
+                setStatus
+              );
 
-      isRunning = false;
-      runBtn.disabled = false;
-      customReport = report;
-      if (!report.compiled) {
-        runStatusBadge.textContent = "Error";
-      } else if (customExpectedVal.trim() !== "") {
-        const ev = evaluateCaseStatus({ expected: customExpectedVal }, report.cases?.[0]);
-        runStatusBadge.textContent = ev.label;
-      } else {
-        runStatusBadge.textContent = "Done";
+        customReport = report;
+        if (report.supported === false) {
+          runStatusBadge.textContent =
+            report.customTestError === "verification_required" ? "Verify on CF" : "Custom Test error";
+        } else if (!report.compiled) {
+          runStatusBadge.textContent = "Error";
+        } else if (customExpectedVal.trim() !== "") {
+          const ev = evaluateCaseStatus({ expected: customExpectedVal }, report.cases?.[0]);
+          runStatusBadge.textContent = ev.label;
+        } else {
+          runStatusBadge.textContent = report.viaCustomTest ? "Done (CF Custom Test)" : "Done";
+        }
+      } finally {
+        isRunning = false;
+        runBtn.disabled = false;
+        renderDockBody();
       }
-      renderDockBody();
     }
 
     async function handleSubmit() {

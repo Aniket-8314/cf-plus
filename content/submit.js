@@ -139,7 +139,117 @@
     };
   }
 
+  function parseCustomTestFormHtml(html, baseUrl) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const form =
+      doc.querySelector("form.customtest") ||
+      doc.querySelector('form[action*="customtest"]');
+    if (!form) {
+      const text = (doc.body?.textContent || "").toLowerCase();
+      if (/verify you are human|turnstile|cloudflare|just a moment/.test(text)) {
+        return { error: "verification_required" };
+      }
+      if (/enter|login|register/.test(doc.title.toLowerCase()) || doc.querySelector('input[name="handleOrEmail"]')) {
+        return { error: "login_required" };
+      }
+      return { error: "form_not_found" };
+    }
+
+    const csrfInput = form.querySelector('input[name="csrf_token"]');
+    const csrfToken =
+      csrfInput?.value ||
+      doc.querySelector('meta[name="X-Csrf-Token"]')?.getAttribute("content") ||
+      "";
+    const select = form.querySelector('select[name="programTypeId"]');
+    const langOptions = select
+      ? Array.from(select.options).map((o) => ({
+          value: o.value,
+          label: (o.textContent || "").trim(),
+        }))
+      : [];
+    const hiddenFields = {};
+    for (const inp of form.querySelectorAll('input[type="hidden"]')) {
+      if (inp.name) hiddenFields[inp.name] = inp.value || "";
+    }
+    const hasTurnstile = Boolean(
+      form.querySelector('.cf-turnstile, [name="cf-turnstile-response"]')
+    );
+    const submitUrl = new URL("/data/customtest", baseUrl || location.origin).href;
+    return {
+      submitUrl,
+      csrfToken,
+      langOptions,
+      hiddenFields,
+      hasTurnstile,
+    };
+  }
+
+  function parseCustomTestVerdict(data) {
+    const verdict = String(data?.verdict || "").trim();
+    const stat = String(data?.stat || "").trim();
+    const output = String(data?.output ?? "").replace(/\r\n/g, "\n");
+    const msMatch = /(\d+)\s*ms/i.exec(stat);
+    const runMs = msMatch ? Number(msMatch[1]) : undefined;
+
+    if (
+      /COMPILATION_ERROR/i.test(verdict) ||
+      /^Invocation failed \[COMPILATION_ERROR\]/i.test(output)
+    ) {
+      return {
+        compiled: false,
+        diagnostics: output || "Compilation Error",
+        stat,
+      };
+    }
+
+    if (/TIME_LIMIT/i.test(verdict) || /^Invocation failed \[TIME_LIMIT/i.test(output)) {
+      return {
+        compiled: true,
+        caseResult: {
+          status: "timeout",
+          stdout: output,
+          stderr: "",
+          error: stat ? `Time Limit Exceeded (${stat})` : "Time Limit Exceeded",
+          runMs,
+          stat,
+        },
+      };
+    }
+
+    if (verdict.toUpperCase() === "OK" && !/^Invocation failed \[/i.test(output)) {
+      return {
+        compiled: true,
+        caseResult: {
+          status: "ok",
+          stdout: output,
+          stderr: "",
+          error: null,
+          runMs,
+          stat,
+        },
+      };
+    }
+
+    return {
+      compiled: true,
+      caseResult: {
+        status: "runtime_error",
+        stdout: "",
+        stderr: "",
+        error: [verdict, stat, output].filter(Boolean).join("\n"),
+        runMs,
+        stat,
+      },
+    };
+  }
+
+  function looksLikeBotCheck(text) {
+    return /verify you are human|cf-turnstile|just a moment|performing security verification/i.test(text || "");
+  }
+
   CF.submit = {
+    parseCustomTestFormHtml,
+    parseCustomTestVerdict,
     /**
      * Fetches the submit form to discover live Codeforces compiler IDs and CSRF token.
      */
@@ -303,6 +413,179 @@
         }
       }
       return null;
+    },
+
+    /**
+     * Fetches https://codeforces.com/problemset/customtest to read CSRF, _tta, and live compiler IDs.
+     */
+    async fetchCustomTestMetadata() {
+      const url = new URL("/problemset/customtest", location.origin).href;
+      const res = await pageFetch({ url, method: "GET" });
+      if (!res.ok) {
+        if (res.status === 403 || looksLikeBotCheck(res.html)) return { error: "verification_required" };
+        return { error: `http_${res.status}` };
+      }
+      const parsed = parseCustomTestFormHtml(res.html, res.url || url);
+      if (parsed.error) return { error: parsed.error };
+      if (parsed.hasTurnstile) return { error: "verification_required" };
+      return parsed;
+    },
+
+    /**
+     * Runs a single test case on Codeforces Custom Invocation (/data/customtest) without submitting.
+     */
+    async runCustomTest({
+      langId,
+      option,
+      code,
+      input = "",
+      fallbackCsrf = "",
+      cachedMeta = null,
+      onStatus,
+      signal,
+    }) {
+      if (!String(code || "").trim()) {
+        return { ok: false, error: "empty_code", message: "Editor is empty." };
+      }
+
+      onStatus?.("Connecting to CF Custom Test...");
+      let meta = cachedMeta;
+      if (!meta || !meta.langOptions?.length) {
+        meta = await this.fetchCustomTestMetadata();
+      }
+      if (meta.error) {
+        return { ok: false, error: meta.error };
+      }
+      if (meta.hasTurnstile) {
+        return { ok: false, error: "verification_required" };
+      }
+
+      const programTypeId = CF.matchCfProgramTypeId(langId, option, meta.langOptions);
+      if (!programTypeId) {
+        return {
+          ok: false,
+          error: "compiler_not_found",
+          message: "Could not match this language on Codeforces Custom Test.",
+        };
+      }
+
+      const csrf = meta.csrfToken || fallbackCsrf;
+      if (!csrf) {
+        return { ok: false, error: "missing_csrf" };
+      }
+
+      const tokens = await getMainWorldTokens();
+      const fields = {
+        ...meta.hiddenFields,
+        csrf_token: csrf,
+        source: code,
+        tabSize: "4",
+        programTypeId: String(programTypeId),
+        input: String(input ?? ""),
+        output: "",
+        communityCode: "",
+        action: "submitSourceCode",
+        sourceCode: code,
+      };
+      if (tokens.ftaa && !fields.ftaa) fields.ftaa = tokens.ftaa;
+      if (tokens.bfaa && !fields.bfaa) fields.bfaa = tokens.bfaa;
+      if (tokens.tta && !fields._tta) fields._tta = tokens.tta;
+
+      onStatus?.("Submitting to CF Custom Test...");
+      const submitUrl = meta.submitUrl || new URL("/data/customtest", location.origin).href;
+      const postRes = await pageFetch({
+        url: submitUrl,
+        method: "POST",
+        fields,
+        isMultipart: false,
+      });
+
+      const postText = postRes.html || "";
+      if (looksLikeBotCheck(postText)) {
+        return { ok: false, error: "verification_required" };
+      }
+
+      let submitJson = null;
+      try {
+        submitJson = JSON.parse(postText);
+      } catch {
+        submitJson = null;
+      }
+
+      if (!postRes.ok && !submitJson) {
+        return {
+          ok: false,
+          error: postRes.status === 403 ? "verification_required" : `http_${postRes.status}`,
+          message: `Codeforces returned HTTP ${postRes.status}.`,
+        };
+      }
+
+      const fieldErr =
+        submitJson?.error__sourceCode ||
+        submitJson?.error__input ||
+        submitJson?.error__programTypeId ||
+        submitJson?.comment ||
+        submitJson?.error;
+      if (fieldErr) {
+        return { ok: false, error: "cf_rejected", message: String(fieldErr) };
+      }
+
+      const submitId = submitJson?.customTestSubmitId;
+      if (!submitId) {
+        return {
+          ok: false,
+          error: "cf_rejected",
+          message: "Codeforces Custom Test did not return a run ID (try refreshing or opening CF Custom Test).",
+        };
+      }
+
+      onStatus?.("Running on CF Custom Test...");
+      const maxAttempts = 20;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        if (signal?.aborted) return { ok: false, error: "aborted" };
+        await new Promise((r) => setTimeout(r, attempt === 0 ? 750 : 1100));
+        if (signal?.aborted) return { ok: false, error: "aborted" };
+
+        const rv = Math.random().toString(36).slice(2, 11);
+        const pollUrl = `${submitUrl}?rv=${encodeURIComponent(rv)}`;
+        const pollRes = await pageFetch({
+          url: pollUrl,
+          method: "POST",
+          fields: {
+            rv,
+            communityCode: "",
+            action: "getVerdict",
+            customTestSubmitId: String(submitId),
+            csrf_token: csrf,
+          },
+          isMultipart: false,
+        });
+
+        const pollText = pollRes.html || "";
+        if (looksLikeBotCheck(pollText)) {
+          return { ok: false, error: "verification_required" };
+        }
+
+        let pollJson = null;
+        try {
+          pollJson = JSON.parse(pollText);
+        } catch {
+          pollJson = null;
+        }
+        if (pollJson && pollJson.verdict) {
+          return {
+            ok: true,
+            meta,
+            ...parseCustomTestVerdict(pollJson),
+          };
+        }
+      }
+
+      return {
+        ok: false,
+        error: "poll_timeout",
+        message: "Timed out waiting for Codeforces Custom Test output.",
+      };
     },
   };
 })();

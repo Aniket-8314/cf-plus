@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CF+",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Clean, modern split-pane Codeforces problem-solving workspace with Monaco Editor, local WASM runner, sample/custom diff tester, and problemset explorer.",
   "permissions": ["storage"],
   "host_permissions": ["https://codeforces.com/*"],

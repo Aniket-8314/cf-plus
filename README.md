@@ -50,8 +50,9 @@ CF+ runs entirely inside Chrome on top of `codeforces.com`. Your Codeforces acco
 - **Auto-saved drafts per problem & language:** Switch between C++ and Python or revisit a problem days later without losing a line of code.
 - **Built-in solve timer & problem switcher:** Track your solve time per problem and see live contest problem solve counts (`A · 4.2k`) directly in the top bar.
 
-### 2. Instant Offline Test Runner & Diff Debugger
+### 2. Instant Test Runner & Diff Debugger
 - **Auto-extracted samples with line-by-line diff:** Runs your code against Codeforces examples and highlights **Passed**, **Wrong Answer** (exact expected vs actual diff), **TLE**, or **Runtime Error**.
+- **Offline WASM + CF Custom Test:** C++, C, Python, JS, and Ruby compile and run locally in ~1s; **Java, Kotlin, Rust, Go & C#** run your selected case inline via Codeforces Custom Invocation (`/data/customtest`) with zero contest-submission penalty.
 - **`Split t` for multi-test-case problems:** Automatically splits a bundled multi-test sample into separate `t = 1` test tabs — making it trivial to isolate which single case is failing.
 - **`Run Sample` & persistent `Custom` tests:** Re-run a single selected case instead of everything, or add your own edge cases with optional **Expected Output** verification saved per problem.
 
@@ -85,7 +86,7 @@ CF+ runs entirely inside Chrome on top of `codeforces.com`. Your Codeforces acco
 | **Python** (`PyPy 3.10 / Python 3`) | Yes | Yes | Yes | Pyodide (CPython 3.12). `Python 2.7` is submit-only. |
 | **JavaScript** (`Node.js / V8`) | Yes | Yes | Yes | QuickJS + Node shim (`fs.readFileSync(0)`, `readline`, `process.stdin/stdout`). |
 | **Ruby** (`Ruby 3.2`) | Yes | Yes | Yes | `ruby.wasm` 3.2. |
-| **Java, Kotlin, Rust, Go, C#** | Yes | — | Yes | Submit-only in browser; use Codeforces Custom Invocation for local testing. |
+| **Java, Kotlin, Rust, Go, C#** | Yes | CF Custom Test | Yes | Runs the selected case via Codeforces `/problemset/customtest` — **never submits** to the contest. |
 
 > [!NOTE]
 > **Local `Run` vs Codeforces Judging:** Local C++ uses Clang + `libc++` (`wasm32-wasip1`) rather than GCC `libstdc++` — exceptions (`try`/`throw`) and `pb_ds` are unavailable, `long` is 32-bit, and deep recursion (~10,000+ levels) can hit browser stack limits. Always **Submit** for the official Codeforces verdict.

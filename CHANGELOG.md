@@ -2,6 +2,12 @@
 
 All notable changes to **CF+** are documented in this file.
 
+## [0.2.0] - 2026-12-15
+
+### Added
+- **In-IDE Run for Java, Kotlin, Rust, Go & C#**: Languages without an offline WASM runner now run single cases (active sample, `Split t` sub-case, or Custom test) directly via Codeforces Custom Invocation (`/data/customtest`) with full diff checking, runtime metrics, and zero contest submission penalty.
+- Clear fallback banner (`Copy Code & Open CF Custom Test`) when login or Cloudflare human verification is needed.
+
 ## [0.1.0] - 2026-12-14
 
 Initial public release of **CF+ (Codeforces+)** as a zero-backend Manifest V3 Chrome extension.
