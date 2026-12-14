@@ -1,0 +1,10 @@
+{
+  "name": "cf-plus",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-backend Manifest V3 Chrome extension workspace for solving Codeforces problems.",
+  "scripts": {
+    "test": "node tests/verify_cfplus.mjs"
+  }
+}

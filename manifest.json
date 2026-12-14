@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "CF+",
+  "version": "0.1.0",
+  "description": "Clean, modern split-pane Codeforces problem-solving workspace with Monaco Editor, local WASM runner, sample/custom diff tester, and problemset explorer.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://codeforces.com/*"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self'"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://codeforces.com/*", "https://*.codeforces.com/*"],
+      "js": ["content/early.js"],
+      "css": ["content/cfplus.css"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://codeforces.com/*", "https://*.codeforces.com/*"],
+      "js": ["content/page_bridge.js"],
+      "run_at": "document_end",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://codeforces.com/*", "https://*.codeforces.com/*"],
+      "js": [
+        "content/config.js",
+        "content/storage.js",
+        "content/router.js",
+        "content/parser.js",
+        "content/api.js",
+        "content/submit.js",
+        "content/ui.js",
+        "content/submissions_view.js",
+        "content/problemset_view.js",
+        "content/contest_view.js",
+        "content/main.js"
+      ],
+      "run_at": "document_end"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["editor/*"],
+      "matches": ["https://codeforces.com/*", "https://*.codeforces.com/*"]
+    }
+  ]
+}
