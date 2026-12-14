@@ -6,6 +6,8 @@ CF+ runs entirely inside Chrome on top of `codeforces.com`. Your Codeforces acco
 
 ![CF+ Split-Pane Workspace](docs/screenshots/ide-workspace.jpg)
 
+> **Latest (`v0.2.0`)**: Added inline **Run** support for **Java, Kotlin, Rust, Go & C#** via Codeforces Custom Test (no submission penalty). See [CHANGELOG.md](CHANGELOG.md).
+
 ---
 
 ## Why Use CF+?
@@ -97,7 +99,7 @@ CF+ runs entirely inside Chrome on top of `codeforces.com`. Your Codeforces acco
 
 ### Option A — Download a Release ZIP *(recommended)*
 
-1. Download `cf-plus-vX.Y.Z.zip` from [**GitHub Releases**](../../releases/latest).
+1. Download `cf-plus-v0.2.0.zip` (or newer) from [**GitHub Releases**](../../releases/latest).
 2. Extract it to a permanent folder (for example `Documents/cf-plus`).
 3. Open `chrome://extensions` in Chrome (or `edge://extensions` in Edge).
 4. Enable **Developer mode** (top-right toggle).
@@ -120,7 +122,7 @@ Load the cloned `cf-plus` folder directly via **Load unpacked** (steps 3–5 abo
 
 | Shortcut / Control | What It Does |
 | --- | --- |
-| `Ctrl + '` *(or `Cmd + '`)* | Run local tests (`Examples` or active `Custom` tab) |
+| `Ctrl + '` *(or `Cmd + '`)* | Run tests (`Examples` or active `Custom` tab) |
 | `Ctrl + Enter` *(or `Cmd + Enter`)* | Submit solution to Codeforces |
 | `/` *(on Problemset)* | Focus the problem search bar |
 | `Split t` | Split multi-test-case sample input into individual `t = 1` sub-cases |
