@@ -1,141 +1,161 @@
 # CF+
 
-**A modern, LeetCode-style interface for [Codeforces](https://codeforces.com/problemset) — with a Monaco code editor, one-click submit, failing test debugger, and a Run button that compiles your code right in the browser.**
+**Turn Codeforces into a distraction-free competitive programming workspace — problem statement, Monaco editor, offline compiler, diff tester, and one-click submit in one split view.**
 
-CF+ is a free, open-source Chrome extension. It works *on top of* `codeforces.com`: your Codeforces account, submissions and verdicts stay exactly where they are. No servers, no accounts, no tracking.
+CF+ runs entirely inside Chrome on top of `codeforces.com`. Your Codeforces account, rating, submissions, and verdicts stay exactly where they are — **no external servers, no accounts, no tracking.**
 
-![CF+ problem-solving workspace](docs/screenshots/ide-workspace.jpg)
+![CF+ Split-Pane Workspace](docs/screenshots/ide-workspace.jpg)
+
+---
+
+## Why Use CF+?
+
+- **Stay in flow:** Read the statement, write code, run examples, and submit from one tab — no switching between your local IDE, terminal, and browser.
+- **Test offline in ~1 second:** Compile C++ / C / Python / JS / Ruby right in your browser via WebAssembly — zero wait for Codeforces submission queues.
+- **Practice without spoilers:** Hide ratings/tags while solving, track your upsolve queue, and roll balanced random practice mixes in seconds.
+
+---
+
+## Screenshots
 
 <table>
-<tr>
-<td><img src="docs/screenshots/problemset-explorer.jpg" alt="Problemset Explorer"></td>
-<td><img src="docs/screenshots/snippets-library.jpg" alt="Code Snippets Library"></td>
-</tr>
-<tr>
-<td align="center">Problemset Explorer with search, tags, filters and solve sync</td>
-<td align="center">Smart Code Snippets inserted right above <code>void solve()</code></td>
-</tr>
-<tr>
-<td colspan="2" align="center">
-  <img src="docs/screenshots/practice-mix.jpg" alt="Practice Mix" width="70%"><br/>
-  <sub><b>Practice Mix</b> — roll 3 random unsolved problems matching your active filters</sub>
-</td>
-</tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/ide-workspace.jpg" alt="Split-Pane IDE"><br/>
+      <sub><b>Split-Pane IDE</b> — Statement, Monaco Editor &amp; diff runner</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/problemset-explorer.jpg" alt="Problemset Explorer"><br/>
+      <sub><b>Problemset Explorer</b> — Fast filters, tags &amp; solve sync</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/snippets-library.jpg" alt="Code Snippets Library"><br/>
+      <sub><b>Snippets Library</b> — Inserts helpers right above <code>void solve()</code></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/practice-mix.jpg" alt="Practice Mix"><br/>
+      <sub><b>Practice Mix</b> — Roll 3 unsolved problems from your filters</sub>
+    </td>
+  </tr>
 </table>
 
 ---
 
-## Features
+## Features & How They Help
 
-- **Problemset Explorer:** search 10,000+ cached problems by ID or name (`/`), filter by tags (AND/OR), rating presets, and status (`All` / `Unsolved` / `Solved` / `Attempted` / `Bookmarked` / `Upsolve`), plus **Sync Solves**, **Mix 3**, **Pick Random**, and **Hide Spoilers**.
-- **Workspace:** problem statement (with native MathJax formulas, quick `10^9+7` / `998244353` modulo copy, and permanent text highlighting) on the left, [Monaco](https://microsoft.github.io/monaco-editor/) (the VS Code editor) on the right. Resizable horizontally and vertically; drafts save automatically per problem and language.
-- **Run:** compiles or interprets your code **inside the browser** and checks it against the statement examples, individual cases (**Run Sample**), multi-test-case splits (**Split `t`**), and saved **Custom** test cases with optional Expected Output diff checking. Passed is green, wrong output shows a line-by-line diff, time limits and runtime errors are surfaced clearly.
-- **Submit & Live Verdicts:** one click (or `Ctrl+Enter`) submits using your logged-in Codeforces session and polls the **Verdict** tab live (with a **Copy Code & Open CF Submit** fallback if human verification triggers).
-- **Editorial & Failed Test Inspector:** read the problem's editorial inline, compare recent Accepted submissions, and inspect failing test **Input**, **Your Output**, **Jury Answer**, or load a failing input straight into **Custom**.
-- **Bookmarks, Upsolve Queue & Notes:** saved locally on your device with JSON export/import backup.
-- **Contests & CF Navigation:** clean contest dashboards (`/contest/<id>`, `/gym/<id>`), submission status filtering, a **CF Pages** menu (Contests, Gym, Edu, Ratings, CF Account Settings), and a bottom-right **Quick-Return Dock** to jump right back to your problem or explorer.
-- **Warm Cream & Slate Dark themes:** synced cleanly with Monaco Editor on a subtle grid canvas, plus an optional built-in **Vim mode**.
-- **Safe:** turns on cleanly only on supported views; you can switch pages via **CF Pages** or leave any unsupported Codeforces page untouched.
+### 1. Split-Pane Problem Workspace
+- **Side-by-side statement & Monaco editor:** Drag horizontal or vertical dividers to fit your screen; full VS Code-style syntax highlighting, brackets, and auto-indent.
+- **Auto-saved drafts per problem & language:** Switch between C++ and Python or revisit a problem days later without losing a line of code.
+- **Built-in solve timer & problem switcher:** Track your solve time per problem and see live contest problem solve counts (`A · 4.2k`) directly in the top bar.
 
-### Run: supported languages
+### 2. Instant Offline Test Runner & Diff Debugger
+- **Auto-extracted samples with line-by-line diff:** Runs your code against Codeforces examples and highlights **Passed**, **Wrong Answer** (exact expected vs actual diff), **TLE**, or **Runtime Error**.
+- **`Split t` for multi-test-case problems:** Automatically splits a bundled multi-test sample into separate `t = 1` test tabs — making it trivial to isolate which single case is failing.
+- **`Run Sample` & persistent `Custom` tests:** Re-run a single selected case instead of everything, or add your own edge cases with optional **Expected Output** verification saved per problem.
 
-| Language | Runs with | Notes |
-| --- | --- | --- |
-| C++ (`C++11` / `17` / `20` / `23`) | Clang 22 (WebAssembly) | First run per C++ version prepares `bits/stdc++.h` (~20–30 s, cached in IndexedDB after) |
-| C (`GNU GCC C11`) | Clang 22 (WebAssembly, `-std=c99`) | |
-| Python (`PyPy 3` / `Python 3`) | Pyodide (CPython 3.12) | PyPy isn't available locally; `Python 2.7` is submit-only |
-| Ruby (`Ruby 3.2`) | `ruby.wasm` 3.2 | |
-| JavaScript (`Node.js` / `V8`) | QuickJS + Node shim | `fs.readFileSync(0)`, `readline`, `process.stdin/stdout`, `console` |
+### 3. Competitive Programming Ergonomics
+- **Smart Code Snippets:** Add DSU, Segment Tree, or your own templates — helper structs/functions automatically insert right above `void solve()` instead of above `#include`.
+- **1-click modulo & sample copy:** Automatically detects `10^9+7` (`1000000007`) and `998244353` in statements for instant copying without typos.
+- **Permanent statement highlighting:** Highlight key constraints (`n <= 2e5`, "strictly increasing", etc.) directly on the problem statement; saved per problem.
+- **Built-in Vim mode & file I/O:** Zero-dependency Normal / Insert / Visual Vim keybindings, plus drag-and-drop upload and `.cpp`/`.py`/`.java` file download.
 
-Java (`21` / `8`), Kotlin (`2.2` / `1.9` / `1.7`), Rust (`1.89`), Go (`1.22`), C# (`13` / `10` / `8` / `Mono`), and Python `2.7` have no in-browser runtime yet — Monaco editing, templates, drafts, and **Submit** work as normal (use Codeforces Custom Invocation when local Run isn't available).
+### 4. Submit, Editorial & Failed-Test Inspector
+- **Direct Submit (`Ctrl+Enter`) & live Verdict polling:** Submits using your logged-in Codeforces session and streams judging status in the **Verdict** tab (with a **Copy Code & Open CF Submit** fallback if human verification appears).
+- **Failing test debugger:** Inspect your past submissions or recent Accepted solutions, view exact **Input / Your Output / Jury Answer**, and send any failing test straight to **Custom** with one click.
+- **Inline Editorial & Notes:** Read the matching problem editorial inside the left pane (behind spoilers) and keep personal Markdown-free scratch notes per problem.
 
-> **Local Run is not Codeforces judging.** It uses a different compiler and browser runtime. C++ differences: Clang + libc++ instead of GCC, no `try`/`throw` (`-fno-exceptions`), `long` is 32-bit, no `pb_ds`, and deep recursion (~10,000+ levels) can overflow the browser's stack. Always **Submit** for the official verdict.
+### 5. Spoiler-Free Discovery & Two-Way Navigation
+- **10,000+ cached problem explorer (`/problemset`):** Instant `/` search, URL-synced tags (`AND`/`OR`), rating presets, and **Sync Solves** backed by IndexedDB.
+- **Focused practice tools:** Filter by `Unsolved / Attempted / Upsolve / Bookmarked`, **Hide Spoilers** (tags & ratings), pick a single **Random** problem, or generate a 3-problem **Mix 3** drill.
+- **Contests & Quick-Return Dock:** Clean problem dashboard on `/contest/<id>` & `/gym/<id>`, quick jumps to **Gym / Edu / Ratings / CF Settings** via **CF Pages**, and a floating **Quick-Return Dock** to snap right back to your active problem.
+
+### 6. Eye-Friendly Themes
+- Switch between **Warm Cream** (`#FBF8F1`, easy on the eyes for long study sessions) and **Slate Dark** (`#171920`) — synced across the UI and Monaco Editor.
 
 ---
 
-## Install
+## Supported Languages
 
-### Option A — download a release (recommended, no tools needed)
+| Language | Monaco & Drafts | Local Browser `Run` | Direct CF `Submit` | Local Runner Notes |
+| --- | :---: | :---: | :---: | --- |
+| **C++** (`C++20 / 23 / 17 / 11`) | Yes | Yes | Yes | Clang 22 (WASM). First run per C++ standard caches `bits/stdc++.h` (~20–30 s once). |
+| **C** (`GNU GCC C11`) | Yes | Yes | Yes | Clang 22 (`-std=c99`). |
+| **Python** (`PyPy 3.10 / Python 3`) | Yes | Yes | Yes | Pyodide (CPython 3.12). `Python 2.7` is submit-only. |
+| **JavaScript** (`Node.js / V8`) | Yes | Yes | Yes | QuickJS + Node shim (`fs.readFileSync(0)`, `readline`, `process.stdin/stdout`). |
+| **Ruby** (`Ruby 3.2`) | Yes | Yes | Yes | `ruby.wasm` 3.2. |
+| **Java, Kotlin, Rust, Go, C#** | Yes | — | Yes | Submit-only in browser; use Codeforces Custom Invocation for local testing. |
 
-1. Go to the [Releases](../../releases) page and download `cf-plus-vX.Y.Z.zip`.
-2. Unzip it into a folder you'll keep (for example `Documents/cf-plus`).
-3. Open `chrome://extensions` in Chrome (or Edge: `edge://extensions`).
-4. Turn on **Developer mode** (top right).
-5. Click **Load unpacked** and select the unzipped folder (the one containing `manifest.json`).
-6. Open <https://codeforces.com/problemset> — done.
+> [!NOTE]
+> **Local `Run` vs Codeforces Judging:** Local C++ uses Clang + `libc++` (`wasm32-wasip1`) rather than GCC `libstdc++` — exceptions (`try`/`throw`) and `pb_ds` are unavailable, `long` is 32-bit, and deep recursion (~10,000+ levels) can hit browser stack limits. Always **Submit** for the official Codeforces verdict.
 
-### Option B — clone from GitHub (no build step)
+---
 
-Requirements: Git (no bundler or Node install needed to run the extension).
+## Install (No Build Required)
+
+### Option A — Download a Release ZIP *(recommended)*
+
+1. Download `cf-plus-vX.Y.Z.zip` from [**GitHub Releases**](../../releases/latest).
+2. Extract it to a permanent folder (for example `Documents/cf-plus`).
+3. Open `chrome://extensions` in Chrome (or `edge://extensions` in Edge).
+4. Enable **Developer mode** (top-right toggle).
+5. Click **Load unpacked** and select the extracted folder (the one containing `manifest.json`).
+6. Open <https://codeforces.com/problemset> and start solving.
+
+### Option B — Clone from GitHub
 
 ```sh
 git clone https://github.com/Aniket-8314/cf-plus.git
 ```
 
-Then load the `cf-plus` folder directly with **Load unpacked** (steps 3–5 above).
+Load the cloned `cf-plus` folder directly via **Load unpacked** (steps 3–5 above).
 
-To update later: download the newer release ZIP (or run `git pull`), then click the reload icon on CF+ in `chrome://extensions`. Your local drafts, templates, snippets, notes, and bookmarks stay preserved in browser storage.
+> **Updating:** Replace with the newer release ZIP (or run `git pull`) and click **Reload** on CF+ in `chrome://extensions`. Drafts, templates, snippets, notes, and bookmarks stay safe in browser storage.
 
 ---
 
-## Usage
+## Keyboard Shortcuts & Quick Actions
 
-| Action | How |
+| Shortcut / Control | What It Does |
 | --- | --- |
-| Search problems | Type in the Problemset search box (`/` focuses it) |
-| Run on examples or custom input | **Run** button or `Ctrl+'` (`Cmd+'` on macOS) |
-| Run a single sample | **Run Sample** inside the selected sample tab |
-| Split multi-test-case input | **Split t** button on multi-test sample tabs |
-| Add custom test cases | **Custom** tab → **+ Add** (with optional Expected Output diff) |
-| Submit to Codeforces | **Submit** button or `Ctrl+Enter` (`Cmd+Enter` on macOS) |
-| Insert helper snippets / manage templates | **Snippets** / **Template** in the editor toolbar |
-| Load or download code file | Drag and drop a file onto the editor, or click Download |
-| Bigger editor | Expand button in the editor toolbar; drag split handles to resize |
-| Jump to other Codeforces pages & back | **CF Pages** dropdown, then bottom-right **CF+ Quick-Return Dock** |
+| `Ctrl + '` *(or `Cmd + '`)* | Run local tests (`Examples` or active `Custom` tab) |
+| `Ctrl + Enter` *(or `Cmd + Enter`)* | Submit solution to Codeforces |
+| `/` *(on Problemset)* | Focus the problem search bar |
+| `Split t` | Split multi-test-case sample input into individual `t = 1` sub-cases |
+| `Run Sample` | Run only the currently selected sample or custom case |
+| `Drag & drop` on editor | Load a local source file straight into Monaco |
+| `Esc` | Close open menus / exit Insert mode in Vim |
 
 ---
 
-## Privacy
+## Privacy & Permissions
 
-- The only permission is `storage`, and CF+ only runs on `https://codeforces.com/*`.
-- No servers, analytics, or tracking. Your code never leaves your browser during local **Run**.
-- Drafts, templates, snippets, notes, bookmarks, highlights, and custom test cases live strictly in `chrome.storage.local` and `IndexedDB`.
-- Submissions go directly to Codeforces using your existing browser session. CF+ never sees or stores your password.
+- **Minimal permissions:** Requests only `storage`, active strictly on `https://codeforces.com/*`.
+- **Zero backend or telemetry:** No analytics, no external servers — local runs never leave your browser.
+- **Local persistence:** Drafts, snippets, templates, highlights, notes, bookmarks, and cached problem lists stay in `chrome.storage.local` and `IndexedDB`.
+- **Session-native submits:** Submissions use your existing Codeforces browser session directly; CF+ never accesses or stores credentials.
 
 ---
 
-## How it works
+<details>
+<summary><b>Architecture & Contributing (For Developers)</b></summary>
 
-| Part | Where | What it does |
+| Module | Location | Responsibility |
 | --- | --- | --- |
-| Content scripts & views | `content/` | Builds the CF+ Problemset Explorer, Contest Dashboard, Submissions Debugger, and Split IDE workspace |
-| Codeforces parsers & API | `content/parser.js`, `content/api.js` | Extracts statements, samples, editorials, standings/status, and caches the catalog in IndexedDB |
-| Editor & Vim/Snippets | `editor/` | Bundled Monaco Editor inside an extension iframe (`editor.html`) with custom CF+ themes, Vim mode, and snippet anchor |
-| Run engine | `editor/workers/`, `editor/vendor/` | One Web Worker per language running Clang, Pyodide, QuickJS, and `ruby.wasm` completely offline |
-| Submit & Main-World bridge | `content/submit.js`, `content/page_bridge.js` | Reads Codeforces form tokens, submits via `FormData` from your session, and polls live verdicts |
+| Views & Workspace | `content/` | Problemset Explorer, Contest Dashboard, Submissions Debugger, Split IDE |
+| Parsers & API | `content/parser.js`, `content/api.js` | DOM extraction, IndexedDB catalog cache, editorial & status fetchers |
+| Editor & Enhancements | `editor/` | Bundled Monaco Editor (`editor.html`), CF+ themes, Vim mode, snippet placement |
+| Offline WASM Runners | `editor/workers/`, `editor/vendor/` | Web Workers for Clang 22, Pyodide, QuickJS, and `ruby.wasm` |
+| Direct Submission | `content/submit.js`, `content/page_bridge.js` | MAIN-world token reader, `FormData` submitter, and live verdict poller |
+| Automated Tests | `tests/verify_cfplus.mjs` | Node 20+ regression suite (`npm test`) |
+
+No build step is needed: edit files under `content/` or `editor/`, run `npm test`, and click **Reload** in `chrome://extensions`. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines and the automated tag-based release process ([`.github/workflows/release.yml`](.github/workflows/release.yml)).
+
+</details>
 
 ---
-
-## Development
-
-No build step is needed — edit files in `content/` or `editor/`, click **Reload** in `chrome://extensions`, and refresh your Codeforces tab (`Ctrl+Shift+R`).
-
-```sh
-npm test    # runs tests/verify_cfplus.mjs (Node 20+ required, zero external npm dependencies)
-```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the full directory map, coding guidelines, and release checklist.
-
-### Automated releases
-
-Pushing a version tag (`v*`) triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which checks JS syntax, runs `npm test`, verifies `manifest.json` and `package.json` versions match the tag, packages `cf-plus-vX.Y.Z.zip` with only the extension files (`manifest.json`, `content/`, `editor/`, `LICENSE`, `README.md`), and publishes a GitHub Release automatically.
-
----
-
-## Contributing
-
-Issues and pull requests are welcome. Check [CONTRIBUTING.md](CONTRIBUTING.md) and please make sure `npm test` and `node --check` pass before opening a pull request.
 
 ## License
 
-[MIT](LICENSE). CF+ is an independent project and is not affiliated with Codeforces. Problem statements and contest materials belong to their respective authors and Codeforces; CF+ renders pages from `codeforces.com` in your browser and does not redistribute them. Bundled runtimes keep their own licenses (Clang/LLVM: Apache-2.0 with LLVM exception; Pyodide: MPL-2.0; `ruby.wasm`: MIT; QuickJS: MIT; Monaco Editor: MIT).
+[MIT](LICENSE). CF+ is an independent open-source project and is not affiliated with Codeforces. Bundled runtimes preserve their respective licenses: Clang/LLVM (Apache-2.0 with LLVM exception), Pyodide (MPL-2.0), `ruby.wasm` (MIT), QuickJS (MIT), and Monaco Editor (MIT).
