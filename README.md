@@ -35,15 +35,15 @@ A zero-backend, privacy-first **Manifest V3 Chrome extension** that turns Codefo
 
 ## Install & Use (No Build Required)
 
-1. Download this repository:
-   - **Git**: `git clone https://github.com/Aniket-8314/cf-plus.git`
-   - **Or ZIP**: Click **Code -> Download ZIP** and extract it.
+1. Download the extension:
+   - **Recommended (Release ZIP)**: Download `cf-plus-v*.zip` from [GitHub Releases](https://github.com/Aniket-8314/cf-plus/releases/latest) and extract it into a folder.
+   - **Or clone `main`**: `git clone https://github.com/Aniket-8314/cf-plus.git`
 2. Open Chrome, Edge, or Brave and go to `chrome://extensions`.
 3. Enable **Developer mode** (top-right toggle).
 4. Click **Load unpacked** and select the extracted `cf-plus` folder (the folder containing `manifest.json`).
 5. Open [Codeforces Problemset](https://codeforces.com/problemset) or any Codeforces problem page.
 
-> **Updating**: Pull/re-download the latest files, then click the **Reload** icon on CF+ in `chrome://extensions`.
+> **Updating**: Download the newer release ZIP (or `git pull`), overwrite the folder, and click the **Reload** icon on CF+ in `chrome://extensions`. Your drafts, templates, snippets, notes, and settings stay preserved in browser storage.
 
 ---
 

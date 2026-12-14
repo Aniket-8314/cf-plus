@@ -50,3 +50,17 @@ cf-plus/
 - **Safe DOM updates**: Never pass `null` or `false` directly into native `Element.append()` or `Element.replaceChildren()` without `.filter(Boolean)` (native DOM stringifies them into `"null"` / `"false"`). Use `CF.ui.h(...)` or `.filter(Boolean)`.
 - **Theme CSS isolation**: Scope component rules inside `.cfp-app`, `.cfp-page`, or `.cfp-dialog` and use CSS custom properties (`--cfp-*`) so both **Warm Cream** and **Slate Dark** stay consistent against Codeforces styles.
 - **No external backends**: Keep all execution, storage, and Codeforces requests strictly client-side.
+
+## Releasing a New Version
+
+Releases are automated by [`.github/workflows/release.yml`](.github/workflows/release.yml) whenever a `v*` tag is pushed:
+
+1. Update `"version"` in both `manifest.json` and `package.json` (e.g. `0.2.0`), and add release highlights to [`CHANGELOG.md`](CHANGELOG.md).
+2. Run `npm test` to confirm all checks pass.
+3. Commit and tag the release:
+   ```bash
+   git commit -am "chore: release v0.2.0"
+   git tag -a v0.2.0 -m "CF+ v0.2.0"
+   git push origin main --tags
+   ```
+4. GitHub Actions automatically verifies tests, validates that the tag matches `manifest.json` and `package.json`, builds `cf-plus-v0.2.0.zip`, and publishes the GitHub Release.
