@@ -2,6 +2,35 @@
 
 A zero-backend, privacy-first **Manifest V3 Chrome extension** that turns Codeforces into a fast, distraction-free competitive programming IDE — with an embedded Monaco Editor, offline WebAssembly execution, sample/custom diff testing, one-click Codeforces submission, and a spoiler-free Problemset Explorer.
 
+![CF+ Split-Pane Problem Solving Workspace](docs/screenshots/ide-workspace.jpg)
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>Split-Pane IDE &amp; Sample Runner</strong><br/>
+      <img src="docs/screenshots/ide-workspace.jpg" alt="CF+ Split-Pane IDE" />
+    </td>
+    <td width="50%">
+      <strong>Spoiler-Free Problemset Explorer</strong><br/>
+      <img src="docs/screenshots/problemset-explorer.jpg" alt="CF+ Problemset Explorer" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>Code Snippets Library</strong><br/>
+      <img src="docs/screenshots/snippets-library.jpg" alt="CF+ Code Snippets Library" />
+    </td>
+    <td width="50%">
+      <strong>Practice Mix (3 Random Unsolved Problems)</strong><br/>
+      <img src="docs/screenshots/practice-mix.jpg" alt="CF+ Practice Mix Modal" />
+    </td>
+  </tr>
+</table>
+
 ---
 
 ## Install & Use (No Build Required)
